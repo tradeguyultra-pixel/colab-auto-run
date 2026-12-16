@@ -2,9 +2,16 @@ name: Scheduled Cloud Script Engine
 
 on:
   schedule:
-    - cron: '*/15 4-9 * * 1-5'
-    - cron: '0 10 * * 1-5'
+    - cron: '50 3 * * 1-5'           # 09:20 AM IST
+    - cron: '5,20,35,50 4-9 * * 1-5' # 09:35 AM to 03:20 PM IST (every 15 mins)
+    - cron: '5,20 10 * * 1-5'        # 03:35 PM and 03:50 PM IST
   workflow_dispatch:
+    inputs:
+      force_run:
+        description: 'Run scanner outside 09:25-15:35 IST window'
+        required: false
+        default: 'true'
+        type: string
 
 permissions:
   contents: read
@@ -14,23 +21,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Pull Source Code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Set Up Sandbox Python Environment
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install Runtime Context Modules
         run: |
           python -m pip install --upgrade pip
-          pip install pytz pandas polars
+          pip install yfinance pandas numpy openpyxl
 
       - name: Execute Live Engine
         env:
+          FORCE_RUN: ${{ inputs.force_run || 'false' }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           EMAIL_RECIPIENTS: ${{ secrets.EMAIL_RECIPIENTS }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python main.py
+
+      - name: Upload Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orb-results-${{ github.run_number }}
+          path: Live_ORB_Results_*.xlsx
