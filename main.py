@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 Complete Self-Contained Live ORB Scanner with Buy/Sell Levels, PA Score,
-Excel Export & Telegram/Email Alerts (GitHub Actions / Automated Runner Ready)
+Excel Export & Telegram/Email Alerts (alerts_config.json + Env Var Ready)
 """
 
 import datetime
 from email.message import EmailMessage
 import io
+import json
 import logging
 import os
 import smtplib
@@ -33,15 +34,34 @@ IST = ZoneInfo("Asia/Kolkata")
 QUICK_SAMPLE_MODE = False  # Set to True for a fast 50-stock evaluation
 SAMPLE_SIZE = 50
 BATCH_SIZE = 40
+CONFIG_FILE = "alerts_config.json"
+
 
 # ==============================================================================
-# 1. TELEGRAM & GMAIL ALERT HELPER (WITH EXCEL ATTACHMENT)
+# 1. TELEGRAM & GMAIL ALERT HELPER (READS alerts_config.json + ENV FALLBACK)
 # ==============================================================================
+def load_alert_config() -> dict:
+    config_path = os.environ.get("ALERT_CONFIG_PATH", CONFIG_FILE)
+    if os.path.exists(config_path):
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"[!] Failed to parse {config_path}: {e}")
+    return {}
+
+
 def send_alerts(subject: str, message: str, attachment_path: str | None = None) -> None:
+    cfg = load_alert_config()
+    tg_cfg = cfg.get("telegram_alerts", {})
+    email_cfg = cfg.get("email_alerts", {})
+
     # 1. Send Telegram Alert
-    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    if bot_token and chat_id:
+    tg_enabled = tg_cfg.get("enabled", True)
+    bot_token = tg_cfg.get("bot_token") or os.environ.get("TELEGRAM_BOT_TOKEN")
+    chat_id = str(tg_cfg.get("chat_id") or os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
+
+    if tg_enabled and bot_token and chat_id:
         try:
             url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
             data = urllib.parse.urlencode({
@@ -53,7 +73,6 @@ def send_alerts(subject: str, message: str, attachment_path: str | None = None) 
                 if resp.status == 200:
                     print("[+] Telegram text alert sent!")
 
-            # Also send Excel workbook as Telegram document if available
             if attachment_path and os.path.exists(attachment_path):
                 doc_url = f"https://api.telegram.org/bot{bot_token}/sendDocument"
                 boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
@@ -86,12 +105,18 @@ def send_alerts(subject: str, message: str, attachment_path: str | None = None) 
             print(f"[!] Telegram alert error: {e}")
 
     # 2. Send Gmail Alert (with Excel attachment)
-    gmail_user = os.environ.get("GMAIL_USER")
-    gmail_pass = os.environ.get("GMAIL_APP_PASSWORD")
-    recipients_raw = os.environ.get("EMAIL_RECIPIENTS", gmail_user or "")
-    recipients = [r.strip() for r in recipients_raw.split(",") if r.strip()]
+    email_enabled = email_cfg.get("enabled", True)
+    gmail_user = email_cfg.get("smtp_email") or os.environ.get("GMAIL_USER")
+    gmail_pass = email_cfg.get("smtp_app_password") or os.environ.get("GMAIL_APP_PASSWORD")
 
-    if gmail_user and gmail_pass and recipients:
+    cfg_recipients = email_cfg.get("recipients")
+    if isinstance(cfg_recipients, list) and cfg_recipients:
+        recipients = [str(r).strip() for r in cfg_recipients if str(r).strip()]
+    else:
+        recipients_raw = os.environ.get("EMAIL_RECIPIENTS", gmail_user or "")
+        recipients = [r.strip() for r in recipients_raw.split(",") if r.strip()]
+
+    if email_enabled and gmail_user and gmail_pass and recipients:
         try:
             msg = EmailMessage()
             msg["Subject"] = subject
