@@ -1,0 +1,21 @@
+name: Auto Cloud Runner
+
+on:
+  schedule:
+    - cron: '*/15 4-9 * * 1-5'
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install pytz pandas polars
+      - run: python main.py
