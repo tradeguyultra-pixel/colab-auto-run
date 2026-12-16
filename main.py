@@ -2773,7 +2773,6 @@ def run_automation_task() -> None:
         tickers_str = " ".join(ticker_map.keys())
 
         try:
-            # Fetch 2 months daily data for 20-day Volume SMA & prior day's close
             daily_data = yf.download(
                 tickers_str,
                 period="2mo",
@@ -2781,7 +2780,6 @@ def run_automation_task() -> None:
                 progress=False,
                 auto_adjust=False,
             )
-            # Fetch 5 days of 15m intraday data
             intra_data = yf.download(
                 tickers_str,
                 period="5d",
@@ -2795,7 +2793,6 @@ def run_automation_task() -> None:
 
             for tk, sym in ticker_map.items():
                 try:
-                    # ---------------- Extract Daily Series ----------------
                     if isinstance(daily_data.columns, pd.MultiIndex):
                         if tk not in daily_data["Close"].columns:
                             continue
@@ -2821,7 +2818,6 @@ def run_automation_task() -> None:
                     else:
                         d_close_dates = d_close.index.tz_convert(IST).date
 
-                    # Previous completed trading sessions
                     prior_mask = d_close_dates < current_dt.date()
                     past_closes = d_close[prior_mask]
                     past_vols = d_vol[prior_mask]
@@ -2836,7 +2832,6 @@ def run_automation_task() -> None:
                         else float(past_vols.mean())
                     )
 
-                    # ---------------- Extract 15m Intraday Series ----------------
                     if isinstance(intra_data.columns, pd.MultiIndex):
                         if tk not in intra_data["Close"].columns:
                             continue
@@ -2863,7 +2858,6 @@ def run_automation_task() -> None:
                     if c.empty or len(c) < 15:
                         continue
 
-                    # Localize / convert to IST
                     if c.index.tz is None:
                         c_ist = c.tz_localize("UTC").tz_convert(IST)
                         o_ist = o.tz_localize("UTC").tz_convert(IST)
@@ -3042,18 +3036,4 @@ def run_automation_task() -> None:
         f"LIVE SCAN COMPLETE ({current_dt.strftime('%Y-%m-%d %H:%M:%S')} IST): "
         f"Found {len(results_df)} qualified breakout trades."
     )
-    print("SORTED BY: Best Price Action Score (PA_Score 0-100) | Strictly +1.0% to +1.5% Gain | No Loss.")
-    print("=" * 105)
-
-    now_str = current_dt.strftime("%d%m%y_%H%M")
-    excel_filename = f"Live_ORB_Results_{now_str}.xlsx"
-
-    color_map_tags = []
-    if not results_df.empty:
-        results_df = results_df.sort_values(
-            by=["PA_Score", "B_S_Ratio", "Gain_%"],
-            ascending=[False, False, False],
-        ).reset_index(drop=True)
-        color_map_tags = list(results_df["_color_tag"])
-        export_df = results_df.drop(columns=["_color_tag"])
-        print(export_df.to_string(i
+    print("SORTED BY: Best Price Action Score (PA_Score 0-100) | Stri
