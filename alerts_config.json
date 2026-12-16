@@ -1,0 +1,15 @@
+{
+  "email_alerts": {
+    "enabled": true,
+    "smtp_email": "tradeguy.ultra@gmail.com",
+    "smtp_app_password": "cplg lsbk uped njfx",
+    "recipients": [
+      "tradeguy.ultra@gmail.com"
+    ]
+  },
+  "telegram_alerts": {
+    "enabled": true,
+    "bot_token": "8904293597:AAEACombJznpRQBMc-hiCUR4MFHdGXQ-Lc4",
+    "chat_id": "8840509818"
+  }
+}
