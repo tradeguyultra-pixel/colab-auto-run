@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       force_run:
-        description: 'Run scanner outside 09:25-15:35 IST window'
+        description: 'Run scanner outside 09:15-16:05 IST window'
         required: false
         default: 'true'
         type: string
